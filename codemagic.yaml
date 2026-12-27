@@ -1,0 +1,24 @@
+workflows:
+  build-sidestore-auth-fix:
+    name: Build Patched SideStore IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Clone patched SideSign and minimuxer
+        script: |
+          rm -rf Dependencies/SideSign Dependencies/minimuxer
+          git clone --depth 1 --branch fix/auth-grandslam-29004 https://github.com/zhouliang-ai/SideSign.git Dependencies/SideSign
+          git clone --depth 1 https://github.com/SideStore/minimuxer Dependencies/minimuxer
+      - name: Install ldid
+        script: brew install ldid
+      - name: Build unsigned IPA
+        script: |
+          make -B build
+          make fakesign
+          make ipa
+          cp SideStore.ipa SideStoreAuthFix.ipa
+    artifacts:
+      - SideStoreAuthFix.ipa
+      - build/logs/*.log
