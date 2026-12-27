@@ -56,6 +56,24 @@ public actor AnisetteConfigManager {
         set { Keychain.shared.adiPb = newValue }
     }
     
+    public nonisolated func resetIdentityAndFixHeaders() {
+        let goodCI = "<MacBookPro17,1> <Mac OS X;26.2.2;25C56> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
+        let goodUA = "akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0"
+        let ud = UserDefaults.standard
+        ud.set(goodCI, forKey: "customAnisetteClientInfo")
+        ud.set(goodUA, forKey: "customAnisetteUserAgent")
+        ud.set(false, forKey: "useOnDeviceAnisette")
+        var config = loadConfig()
+        config.clientInfo = goodCI
+        config.userAgent = goodUA
+        config.customDeviceID = nil
+        config.customSerialNumber = nil
+        saveConfig(config)
+        anisetteAdiBlob = nil
+        anisetteIdentifier = UUID().uuidString
+        SideSign.AnisetteDataManager.shared.clearCache()
+    }
+
     public func resolveDeviceIdentifier() -> UUID {
         if let storedId = anisetteIdentifier, !storedId.isEmpty {
             if let parsed = UUID(uuidString: storedId) {

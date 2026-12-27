@@ -142,9 +142,37 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
         }
     }
     
+    private static func isRefusedAnisetteError(_ error: Error) -> Bool {
+        if case ServerError.underlyingError(let code, _) = error, code == -29004 {
+            return true
+        }
+        return "\(error)".contains("-29004") || error.localizedDescription.contains("-29004")
+    }
+
     private func signIn(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
         self.appleIDEmailAddress = appleID
-        
+
+        await AnisetteConfigManager.shared.resetIdentityAndFixHeaders()
+        var lastError: Error?
+        for attempt in 0..<60 {
+            if self.isCancelled { throw OperationError.cancelled }
+            do {
+                return try await self.performSingleSignIn(appleID: appleID, password: password)
+            } catch {
+                lastError = error
+                if Self.isRefusedAnisetteError(error) && attempt < 59 {
+                    self.debugLog("[SignInOperation] -29004 refused identity, rotating fresh identity (attempt \(attempt + 1)/60)")
+                    await AnisetteConfigManager.shared.resetIdentityAndFixHeaders()
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                    continue
+                }
+                throw error
+            }
+        }
+        throw lastError ?? OperationError.cancelled
+    }
+
+    private func performSingleSignIn(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
         let anisetteData = try await self.getAnisetteData()
         let handler = self.signInHandler
         

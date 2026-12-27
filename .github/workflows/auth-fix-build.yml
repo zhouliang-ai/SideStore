@@ -1,0 +1,39 @@
+name: Build Patched SideStore IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [auth-fix]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Checkout patched SideSign
+        run: |
+          rm -rf Dependencies/SideSign
+          git clone --depth 1 --branch fix/auth-grandslam-29004 https://github.com/zhouliang-ai/SideSign.git Dependencies/SideSign
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: "26.2"
+      - name: Install tools
+        run: brew install ldid
+      - name: Build unsigned IPA
+        run: |
+          make -B build BUNDLE_ID_SUFFIX=Fix
+          make fakesign
+          make ipa
+          cp SideStore.ipa SideStoreAuthFix.ipa
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStoreAuthFix.ipa
+          path: SideStoreAuthFix.ipa
