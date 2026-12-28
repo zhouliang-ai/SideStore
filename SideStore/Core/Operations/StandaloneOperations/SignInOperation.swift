@@ -154,16 +154,18 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
 
         await AnisetteConfigManager.shared.resetIdentityAndFixHeaders()
         var lastError: Error?
-        for attempt in 0..<60 {
+        for attempt in 0..<3 {
             if self.isCancelled { throw OperationError.cancelled }
             do {
                 return try await self.performSingleSignIn(appleID: appleID, password: password)
             } catch {
                 lastError = error
-                if Self.isRefusedAnisetteError(error) && attempt < 59 {
-                    self.debugLog("[SignInOperation] -29004 refused identity, rotating fresh identity (attempt \(attempt + 1)/60)")
+                if Self.isRefusedAnisetteError(error) && attempt < 2 {
+                    self.debugLog("[SignInOperation] -29004 refused identity, retrying with fresh headers (attempt \(attempt + 1)/3)")
                     await AnisetteConfigManager.shared.resetIdentityAndFixHeaders()
-                    try? await Task.sleep(nanoseconds: 300_000_000)
+                    AnisetteConfigManager.shared.anisetteAdiBlob = nil
+                    AnisetteConfigManager.shared.anisetteIdentifier = UUID().uuidString
+                    try? await Task.sleep(nanoseconds: 500_000_000)
                     continue
                 }
                 throw error
